@@ -15,11 +15,17 @@ interface CodeEditorProps {
   exerciseData: GeneratedExerciseData
 }
 
-const CodeEditorChildren = ()=>{
-     return <div>
-           <Button variant={'pixel'}> Run Code</Button>
-              <Button variant={'pixel'}> Mark Completed</Button>
-     </div>
+const CodeEditorChildren = () => {
+  return (
+    <div className="shrink-0 flex items-center justify-end gap-4 font-game px-4 py-3 bg-zinc-950 border-t border-zinc-800">
+      <Button variant={'pixel'} size={'lg'}>
+        Run Code
+      </Button>
+      <Button variant={'pixel'} size={'lg'} className={'bg-[#a3e534] text-zinc-950'}>
+        Mark Completed
+      </Button>
+    </div>
+  )
 }
 
 const CodeEditor = ({ exerciseData }: CodeEditorProps) => {
@@ -61,11 +67,16 @@ root.render(<App />);`,
           <Group orientation="horizontal" className="h-full w-full">
             {/* Code Editor Pane */}
             <Panel defaultSize="55%" minSize="25%">
-              <SandpackCodeEditor
-                showLineNumbers
-                showTabs
-                style={{ height: '100%' }}
-              />
+              <div className="flex flex-col h-full">
+                <div className="flex-1 min-h-0">
+                  <SandpackCodeEditor
+                    showLineNumbers
+                    showTabs
+                    style={{ height: '100%' }}
+                  />
+                </div>
+                <CodeEditorChildren />
+              </div>
             </Panel>
 
             {/* Draggable Resize Handle */}
@@ -83,6 +94,5 @@ root.render(<App />);`,
 }
 
 export default CodeEditor
-
 
 
