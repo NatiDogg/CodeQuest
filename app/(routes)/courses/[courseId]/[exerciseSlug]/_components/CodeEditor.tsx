@@ -6,6 +6,7 @@ import {
   SandpackLayout,
   SandpackCodeEditor,
   SandpackPreview,
+  useSandpack,
 } from '@codesandbox/sandpack-react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { GeneratedExerciseData } from './PlayGround'
@@ -16,12 +17,14 @@ interface CodeEditorProps {
 }
 
 const CodeEditorChildren = () => {
+
+    const {sandpack} = useSandpack()
   return (
     <div className="shrink-0 flex items-center justify-end gap-4 font-game px-4 py-3 bg-zinc-950 border-t border-zinc-800">
-      <Button variant={'pixel'} size={'lg'}>
+      <Button variant={'pixel'} className={'cursor-pointer text-xl'} size={'lg'} onClick={()=> sandpack.runSandpack()}>
         Run Code
       </Button>
-      <Button variant={'pixel'} size={'lg'} className={'bg-[#a3e534] text-zinc-950'}>
+      <Button variant={'pixel'} size={'lg'} className={'bg-[#a3e534] text-zinc-950 cursor-pointer text-xl'}>
         Mark Completed
       </Button>
     </div>
@@ -57,11 +60,15 @@ root.render(<App />);`,
         theme="dark"
         template={isStaticWeb ? 'static' : 'react'}
         files={sandpackFiles}
+        
         options={{
           activeFile: entryFile,
           visibleFiles: filePaths.length > 0 ? filePaths : [entryFile],
+          autoReload: false,
+          autorun: false
         }}
         style={{ height: '100%' }}
+        
       >
         <SandpackLayout className="h-full! w-full! rounded-none! border-0! bg-zinc-950!">
           <Group orientation="horizontal" className="h-full w-full">
