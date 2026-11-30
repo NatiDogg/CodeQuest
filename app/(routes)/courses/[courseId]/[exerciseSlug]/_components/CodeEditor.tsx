@@ -9,9 +9,17 @@ import {
 } from '@codesandbox/sandpack-react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { GeneratedExerciseData } from './PlayGround'
+import { Button } from '@/components/ui/button'
 
 interface CodeEditorProps {
   exerciseData: GeneratedExerciseData
+}
+
+const CodeEditorChildren = ()=>{
+     return <div>
+           <Button variant={'pixel'}> Run Code</Button>
+              <Button variant={'pixel'}> Mark Completed</Button>
+     </div>
 }
 
 const CodeEditor = ({ exerciseData }: CodeEditorProps) => {
