@@ -35,6 +35,39 @@ async function generateWithFallback(ai: GoogleGenAI, prompt: string) {
   throw new Error('All Gemini fallback models failed.');
 }
 
+function normalizeStarterCode(
+  rawStarterCode: unknown,
+  courseLabel: string
+): Record<string, string> {
+  if (!rawStarterCode || typeof rawStarterCode !== 'object') {
+    return /html/i.test(courseLabel)
+      ? {
+          '/index.html':
+            '<!DOCTYPE html>\n<html>\n  <body style="background:#09090b;color:#e2e8f0;padding:16px;">\n    \n  </body>\n</html>',
+        }
+      : {
+          '/App.jsx':
+            'export default function App() {\n  return (\n    <div className="p-4">\n      \n    </div>\n  );\n}',
+        };
+  }
+
+  const isHtmlCourse = /html/i.test(courseLabel);
+  const normalized: Record<string, string> = {};
+
+  for (const [key, value] of Object.entries(rawStarterCode as Record<string, unknown>)) {
+    if (typeof value !== 'string') continue;
+    const cleanKey = key.startsWith('/') ? key : `/${key}`;
+
+    if (isHtmlCourse && cleanKey === '/App.jsx' && !value.includes('export default')) {
+      normalized['/index.html'] = value;
+    } else {
+      normalized[cleanKey] = value;
+    }
+  }
+
+  return normalized;
+}
+
 const ExercisePlayGround = async ({ params }: PageProps) => {
   const { courseId, exerciseSlug } = await params;
 
@@ -70,11 +103,28 @@ const ExercisePlayGround = async ({ params }: PageProps) => {
     const chapterExercises = Array.isArray(targetChapter.exercises)
       ? targetChapter.exercises
       : [];
+    const courseRecord = course as Record<string, unknown>;
+    const courseContext =
+      typeof courseRecord.title === 'string' && courseRecord.title.trim()
+        ? courseRecord.title
+        : typeof courseRecord.name === 'string' && courseRecord.name.trim()
+          ? courseRecord.name
+          : courseId;
 
     const prompt = `
       You are an expert technical curriculum designer and gamified learning engine.
-      Generate detailed content for the following array of exercises belonging to the chapter "${targetChapter.name}":
+      Course: "${courseContext}"
+      Chapter: "${targetChapter.name}"
+
+      Generate detailed content for the following array of exercises belonging to this chapter:
       ${JSON.stringify(chapterExercises, null, 2)}
+
+      File & Template Rules:
+      - Match "starterCode" file keys and syntax to the course and exercise type:
+        * For HTML or static web exercises, use "/index.html" with clean HTML styled for a dark #09090b background with #e2e8f0 text.
+        * For React or JSX exercises, use "/App.jsx" exporting a default component.
+        * For vanilla JS or CSS exercises, use clear paths like "/index.js", "/styles.css", or "/index.html".
+      - Keep "content", "task", and "hint" formatted as HTML inside <body style="color: #e2e8f0; ..."> tags with no background fill, wrapping code terms in <code> tags and links in #38bdf8.
 
       Return the result strictly as a valid JSON array of objects matching this exact schema for each exercise:
       [
@@ -84,7 +134,7 @@ const ExercisePlayGround = async ({ params }: PageProps) => {
           "task": "<body style=\"color: #e2e8f0;\"><p>Clear task description in HTML body tags.</p></body>",
           "hint": "<body style=\"color: #e2e8f0;\"><p>Helpful hint in HTML body tags.</p></body>",
           "starterCode": {
-            "/App.jsx": "Properly indented default starter code."
+            "/index.html": "Properly indented default starter code matching the course and exercise."
           },
           "regex": "A valid regex string to validate user code",
           "output": "Expected output description",
@@ -104,22 +154,30 @@ const ExercisePlayGround = async ({ params }: PageProps) => {
       const generatedList = JSON.parse(cleanJson);
 
       for (const generatedItem of generatedList) {
+        const normalizedItem = {
+          ...generatedItem,
+          starterCode: normalizeStarterCode(
+            generatedItem.starterCode,
+            `${courseContext} ${targetChapter.name}`
+          ),
+        };
+
         const savedRecord = await prisma.exericiseContent.upsert({
           where: {
-            exerciseSlug: generatedItem.exerciseSlug,
+            exerciseSlug: normalizedItem.exerciseSlug,
           },
           update: {
-            content: generatedItem,
+            content: normalizedItem,
           },
           create: {
             courseId: courseId,
             chapterId: targetChapter.id,
-            exerciseSlug: generatedItem.exerciseSlug,
-            content: generatedItem,
+            exerciseSlug: normalizedItem.exerciseSlug,
+            content: normalizedItem,
           },
         });
 
-        if (generatedItem.exerciseSlug === exerciseSlug) {
+        if (normalizedItem.exerciseSlug === exerciseSlug) {
           exerciseContent = savedRecord;
         }
       }
