@@ -253,11 +253,13 @@ root.render(<App />);`,
             <Separator className="w-1.5 bg-zinc-900 hover:bg-sky-500/60 active:bg-sky-500 transition-colors cursor-col-resize" />
 
             <Panel defaultSize="45%" minSize="20%">
-              <SandpackPreview style={{ height: '100%' }} />
+              <SandpackPreview showOpenNewtab showNavigator showOpenInCodeSandbox={false} style={{ height: '100%' }} />
             </Panel>
           </Group>
         </SandpackLayout>
       </SandpackProvider>
+
+    
     </div>
   )
 }

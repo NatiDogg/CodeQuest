@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import ContentSection from './ContentSection'
 import CodeEditor from './CodeEditor'
 
-
 export interface GeneratedExerciseData {
   exerciseSlug: string
   content: string
@@ -43,21 +42,45 @@ const PlayGround = ({ content }: PageProps) => {
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)]  w-full border-t-4 border-zinc-900 bg-black">
-      <Group orientation="horizontal">
-      
-        <Panel defaultSize="45%" minSize="30%">
-          <ContentSection exerciseData={exerciseData} />
-        </Panel>
+    <div className="h-[calc(100vh-4rem)] w-full flex flex-col border-t-4 border-zinc-900 bg-black">
+      <div className="flex-1 min-h-0">
+        <Group orientation="horizontal" className="h-full w-full">
+          <Panel defaultSize="45%" minSize="30%">
+            <ContentSection exerciseData={exerciseData} />
+          </Panel>
 
-        {/* Draggable Resize Handle */}
-        <Separator className="w-1.5 bg-zinc-900 hover:bg-sky-500/60 active:bg-sky-500 transition-colors cursor-col-resize" />
+          {/* Draggable Resize Handle */}
+          <Separator className="w-1.5 bg-zinc-900 hover:bg-sky-500/60 active:bg-sky-500 transition-colors cursor-col-resize" />
 
-        {/* Right Pane: Sandpack Code Editor & Preview */}
-        <Panel defaultSize="55%" minSize="35%">
-          <CodeEditor  exerciseData={exerciseData} />
-        </Panel>
-      </Group>
+          {/* Right Pane: Sandpack / Python Code Editor & Preview */}
+          <Panel defaultSize="55%" minSize="35%">
+            <CodeEditor exerciseData={exerciseData} />
+          </Panel>
+        </Group>
+      </div>
+
+      {/* Bottom Exercise Navigation Bar */}
+      <div className="shrink-0 h-14 w-full bg-zinc-950/95 border-t border-zinc-800 px-5 flex items-center justify-between font-game">
+        <span className="text-xs uppercase tracking-widest text-zinc-500 hidden sm:inline">
+          Exercise Navigation
+        </span>
+        <div className="flex items-center gap-3 ml-auto">
+          <Button
+            variant="pixel"
+            size="lg"
+            className="text-xl cursor-pointer"
+          >
+            Previous
+          </Button>
+          <Button
+            variant="pixel"
+            size="lg"
+            className="text-xl cursor-pointer "
+          >
+            Next
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }
