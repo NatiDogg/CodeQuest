@@ -3,6 +3,7 @@
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { ExericiseContent } from '@/prisma/generated/prisma/client'
 import Link from 'next/link'
+import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import ContentSection from './ContentSection'
 import CodeEditor from './CodeEditor'
@@ -41,6 +42,8 @@ const PlayGround = ({ content }: PageProps) => {
     )
   }
 
+  const completionXp = Math.max(20, (exerciseData.hintXp ?? 5) * 3)
+
   return (
     <div className="h-[calc(100vh-4rem)] w-full flex flex-col border-t-4 border-zinc-900 bg-black">
       <div className="flex-1 min-h-0">
@@ -61,25 +64,34 @@ const PlayGround = ({ content }: PageProps) => {
 
       {/* Bottom Exercise Navigation Bar */}
       <div className="shrink-0 h-14 w-full bg-zinc-950/95 border-t border-zinc-800 px-5 flex items-center justify-between font-game">
-        <span className="text-xs uppercase tracking-widest text-zinc-500 hidden sm:inline">
-          Exercise Navigation
-        </span>
-        <div className="flex items-center gap-3 ml-auto">
-          <Button
-            variant="pixel"
-            size="lg"
-            className="text-xl cursor-pointer"
-          >
-            Previous
-          </Button>
-          <Button
-            variant="pixel"
-            size="lg"
-            className="text-xl cursor-pointer "
-          >
-            Next
-          </Button>
+        <Button
+          variant="pixel"
+          size="lg"
+          className="text-xl cursor-pointer"
+        >
+          Previous
+        </Button>
+
+        <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-md bg-zinc-900 border border-zinc-800">
+          <Image
+            src="/star.png"
+            alt="XP Star"
+            width={22}
+            height={22}
+            className="shrink-0"
+          />
+          <h2 className="text-lg sm:text-xl text-zinc-200 tracking-wide">
+            You can earn <span className="text-[#a3e534]">{completionXp} XP</span>
+          </h2>
         </div>
+
+        <Button
+          variant="pixel"
+          size="lg"
+          className="text-xl cursor-pointer"
+        >
+          Next
+        </Button>
       </div>
     </div>
   )
