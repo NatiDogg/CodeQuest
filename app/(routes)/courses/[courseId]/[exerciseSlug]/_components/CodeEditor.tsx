@@ -172,6 +172,8 @@ const PythonWorkspace = ({
 const CodeEditor = ({ exerciseData,chapterId,exerciseId }: CodeEditorProps) => {
 
    const onCompleteExercise = ()=>{
+           console.log(chapterId)
+           console.log(exerciseId)
            console.log('exercise Completed')
       } 
   const starterEntries = Object.entries(exerciseData.starterCode || {})
