@@ -55,7 +55,7 @@ function matchesRegex(code: string, regexPattern?: string): boolean {
 
     return regex.test(code)
   } catch {
-    // If Gemini generated a broken regex string, don't block valid user code
+    
     return true
   }
 }

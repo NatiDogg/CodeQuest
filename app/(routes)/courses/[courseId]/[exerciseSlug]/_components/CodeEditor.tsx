@@ -11,12 +11,21 @@ import {
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { GeneratedExerciseData } from './PlayGround'
 import { Button } from '@/components/ui/button'
+import {
+  detectExerciseTrack,
+  ExerciseTrack,
+  validateExerciseSolution,
+} from '@/lib/validateExercise'
 
 interface CodeEditorProps {
-  exerciseData: GeneratedExerciseData;
-  exerciseId: string;
-  chapterId: string;
- 
+  exerciseData: GeneratedExerciseData
+  exerciseId: string
+  chapterId: string
+  onExerciseCompleted?: (payload: {
+    exerciseId: string
+    chapterId: string
+    earnedXp: number
+  }) => void
 }
 
 declare global {
@@ -25,8 +34,74 @@ declare global {
   }
 }
 
-const CodeEditorChildren = ({onCompleteExercise}: {onCompleteExercise: ()=> void}) => {
+function getEarnedXp(exerciseData: GeneratedExerciseData): number {
+  return Math.max(20, (exerciseData.hintXp ?? 5) * 3)
+}
+
+const IncorrectCodeModal = ({
+  reason,
+  onClose,
+}: {
+  reason: string
+  onClose: () => void
+}) => {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 font-game">
+      <div className="w-full max-w-md rounded-xl border border-rose-500/40 bg-zinc-950 p-6 text-zinc-100 shadow-2xl">
+        <h3 className="text-2xl text-rose-400 mb-2">Incorrect Code</h3>
+        <p className="text-base text-zinc-300 mb-6">{reason}</p>
+        <div className="flex justify-end">
+          <Button
+            variant="pixel"
+            size="lg"
+            className="text-lg cursor-pointer bg-zinc-800 text-zinc-100 hover:bg-zinc-700"
+            onClick={onClose}
+          >
+            Try Again
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const CodeEditorChildren = ({
+  track,
+  exerciseData,
+  onValidComplete,
+  onInvalidCode,
+}: {
+  track: ExerciseTrack
+  exerciseData: GeneratedExerciseData
+  onValidComplete: (earnedXp: number) => void
+  onInvalidCode: (reason: string) => void
+}) => {
   const { sandpack } = useSandpack()
+
+  const handleMarkCompletedClick = () => {
+    const activeFilePath = sandpack.activeFile
+    const currentCode =
+      sandpack.files[activeFilePath]?.code ??
+      Object.values(sandpack.files)[0]?.code ??
+      ''
+
+    const hasRuntimeError = Boolean(sandpack.error)
+
+    const result = validateExerciseSolution({
+      track,
+      code: currentCode,
+      regexPattern: exerciseData.regex,
+      expectedOutput: exerciseData.output,
+      hasRuntimeError,
+    })
+
+    if (!result.passed) {
+      onInvalidCode(result.reason || 'Incorrect code')
+      return
+    }
+
+    onValidComplete(getEarnedXp(exerciseData))
+  }
 
   return (
     <div className="shrink-0 flex items-center justify-end gap-4 font-game px-4 py-3 bg-zinc-950 border-t border-zinc-800">
@@ -42,7 +117,7 @@ const CodeEditorChildren = ({onCompleteExercise}: {onCompleteExercise: ()=> void
         variant="pixel"
         size="lg"
         className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
-        onClick={onCompleteExercise}
+        onClick={handleMarkCompletedClick}
       >
         Mark Completed
       </Button>
@@ -53,20 +128,24 @@ const CodeEditorChildren = ({onCompleteExercise}: {onCompleteExercise: ()=> void
 const PythonWorkspace = ({
   exerciseData,
   initialCode,
-  onCompleteExercise
+  onValidComplete,
+  onInvalidCode,
 }: {
   exerciseData: GeneratedExerciseData
   initialCode: string
-  onCompleteExercise?: () => void
+  onValidComplete: (earnedXp: number) => void
+  onInvalidCode: (reason: string) => void
 }) => {
   const [code, setCode] = useState(initialCode)
   const [output, setOutput] = useState('')
+  const [hasError, setHasError] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
   const pyodideRef = useRef<any>(null)
 
   useEffect(() => {
     setCode(initialCode)
     setOutput('')
+    setHasError(false)
   }, [exerciseData.exerciseSlug, initialCode])
 
   const ensurePyodide = async () => {
@@ -92,6 +171,7 @@ const PythonWorkspace = ({
 
   const handleRunPython = async () => {
     setIsRunning(true)
+    setHasError(false)
     setOutput('Initializing Python runtime...')
     try {
       const pyodide = await ensurePyodide()
@@ -101,16 +181,38 @@ const PythonWorkspace = ({
         batched: (msg: string) => logs.push(msg),
       })
       pyodide.setStderr({
-        batched: (msg: string) => logs.push(`[stderr] ${msg}`),
+        batched: (msg: string) => {
+          setHasError(true)
+          logs.push(`[stderr] ${msg}`)
+        },
       })
 
       await pyodide.runPythonAsync(code)
       setOutput(logs.join('\n') || '(No output)')
     } catch (err: any) {
+      setHasError(true)
       setOutput(err?.message || String(err))
     } finally {
       setIsRunning(false)
     }
+  }
+
+  const handleMarkCompletedClick = () => {
+    const result = validateExerciseSolution({
+      track: 'python',
+      code,
+      regexPattern: exerciseData.regex,
+      expectedOutput: exerciseData.output,
+      actualOutput: output,
+      hasRuntimeError: hasError,
+    })
+
+    if (!result.passed) {
+      onInvalidCode(result.reason || 'Incorrect code')
+      return
+    }
+
+    onValidComplete(getEarnedXp(exerciseData))
   }
 
   return (
@@ -124,7 +226,11 @@ const PythonWorkspace = ({
               </div>
               <textarea
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  setOutput('')
+                  setHasError(false)
+                }}
                 spellCheck={false}
                 className="flex-1 min-h-0 w-full resize-none bg-zinc-950 p-4 font-mono text-sm text-zinc-100 focus:outline-none"
               />
@@ -160,7 +266,7 @@ const PythonWorkspace = ({
           variant="pixel"
           size="lg"
           className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
-          onClick={onCompleteExercise}
+          onClick={handleMarkCompletedClick}
         >
           Mark Completed
         </Button>
@@ -169,28 +275,37 @@ const PythonWorkspace = ({
   )
 }
 
-const CodeEditor = ({ exerciseData,chapterId,exerciseId }: CodeEditorProps) => {
+const CodeEditor = ({
+  exerciseData,
+  chapterId,
+  exerciseId,
+  onExerciseCompleted,
+}: CodeEditorProps) => {
+  const [incorrectReason, setIncorrectReason] = useState<string | null>(null)
 
-   const onCompleteExercise = ()=>{
-           console.log(chapterId)
-           console.log(exerciseId)
-           console.log('exercise Completed')
-      } 
   const starterEntries = Object.entries(exerciseData.starterCode || {})
   const filePaths = starterEntries.map(([path]) =>
     path.startsWith('/') ? path : `/${path}`
   )
+  const starterText = starterEntries.map(([, value]) => value).join('\n')
 
-  const combinedText = `${exerciseData.exerciseSlug || ''} ${starterEntries
-    .map(([, content]) => content)
-    .join('\n')}`
+  const track = detectExerciseTrack(
+    filePaths,
+    exerciseData.exerciseSlug,
+    starterText
+  )
 
-  const isPython =
-    filePaths.some((p) => p.endsWith('.py')) ||
-    /\bprint\s*\(/m.test(combinedText) ||
-    /python/i.test(exerciseData.exerciseSlug || '')
+  const handleValidComplete = (earnedXp: number) => {
+    setIncorrectReason(null)
+    console.log({ chapterId, exerciseId, earnedXp })
+    onExerciseCompleted?.({ exerciseId, chapterId, earnedXp })
+  }
 
-  if (isPython) {
+  const handleInvalidCode = (reason: string) => {
+    setIncorrectReason(reason)
+  }
+
+  if (track === 'python') {
     const pyFile = filePaths.find((p) => p.endsWith('.py'))
     const pyStarterCode = pyFile
       ? (exerciseData.starterCode as Record<string, string>)[pyFile] ??
@@ -199,12 +314,20 @@ const CodeEditor = ({ exerciseData,chapterId,exerciseId }: CodeEditorProps) => {
       : Object.values(exerciseData.starterCode || {})[0] ?? ''
 
     return (
-      <PythonWorkspace
-        exerciseData={exerciseData}
-        initialCode={pyStarterCode}
-        onCompleteExercise={onCompleteExercise}
-       
-      />
+      <>
+        <PythonWorkspace
+          exerciseData={exerciseData}
+          initialCode={pyStarterCode}
+          onValidComplete={handleValidComplete}
+          onInvalidCode={handleInvalidCode}
+        />
+        {incorrectReason && (
+          <IncorrectCodeModal
+            reason={incorrectReason}
+            onClose={() => setIncorrectReason(null)}
+          />
+        )}
+      </>
     )
   }
 
@@ -228,9 +351,6 @@ const root = createRoot(document.getElementById("root"));
 root.render(<App />);`,
       }
 
-
-     
-
   return (
     <div className="h-full w-full bg-zinc-950">
       <SandpackProvider
@@ -238,7 +358,7 @@ root.render(<App />);`,
         theme="dark"
         template={isStaticWeb ? 'static' : 'react'}
         files={sandpackFiles}
-     
+       
         options={{
           activeFile: entryFile,
           visibleFiles: filePaths.length > 0 ? filePaths : [entryFile],
@@ -258,20 +378,35 @@ root.render(<App />);`,
                     style={{ height: '100%' }}
                   />
                 </div>
-                <CodeEditorChildren onCompleteExercise={onCompleteExercise}  />
+                <CodeEditorChildren
+                  track={track}
+                  exerciseData={exerciseData}
+                  onValidComplete={handleValidComplete}
+                  onInvalidCode={handleInvalidCode}
+                />
               </div>
             </Panel>
 
             <Separator className="w-1.5 bg-zinc-900 hover:bg-sky-500/60 active:bg-sky-500 transition-colors cursor-col-resize" />
 
             <Panel defaultSize="45%" minSize="20%">
-              <SandpackPreview showOpenNewtab showNavigator showOpenInCodeSandbox={false} style={{ height: '100%' }} />
+              <SandpackPreview
+                showOpenNewtab
+                showNavigator
+                showOpenInCodeSandbox={false}
+                style={{ height: '100%' }}
+              />
             </Panel>
           </Group>
         </SandpackLayout>
       </SandpackProvider>
 
-    
+      {incorrectReason && (
+        <IncorrectCodeModal
+          reason={incorrectReason}
+          onClose={() => setIncorrectReason(null)}
+        />
+      )}
     </div>
   )
 }
