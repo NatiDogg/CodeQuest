@@ -13,7 +13,9 @@ import { GeneratedExerciseData } from './PlayGround'
 import { Button } from '@/components/ui/button'
 
 interface CodeEditorProps {
-  exerciseData: GeneratedExerciseData
+  exerciseData: GeneratedExerciseData;
+  exerciseId: string;
+  chapterId: string;
  
 }
 
@@ -167,7 +169,7 @@ const PythonWorkspace = ({
   )
 }
 
-const CodeEditor = ({ exerciseData }: CodeEditorProps) => {
+const CodeEditor = ({ exerciseData,chapterId,exerciseId }: CodeEditorProps) => {
 
    const onCompleteExercise = ()=>{
            console.log('exercise Completed')

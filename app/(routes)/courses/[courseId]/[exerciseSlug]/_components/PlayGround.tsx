@@ -24,7 +24,9 @@ interface PageProps {
 }
 
 const PlayGround = ({ content }: PageProps) => {
-   
+  
+  const exerciseId = content?.id
+  const chapterId = content?.chapterId
   const exerciseData = content?.content as GeneratedExerciseData | undefined
 
   if (!exerciseData) {
@@ -60,7 +62,7 @@ const PlayGround = ({ content }: PageProps) => {
 
           {/* Right Pane: Sandpack / Python Code Editor & Preview */}
           <Panel defaultSize="55%" minSize="35%">
-            <CodeEditor exerciseData={exerciseData}  />
+            <CodeEditor exerciseData={exerciseData} exerciseId={exerciseId!} chapterId={chapterId!} />
           </Panel>
         </Group>
       </div>
