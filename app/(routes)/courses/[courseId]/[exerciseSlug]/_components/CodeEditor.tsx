@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 
 interface CodeEditorProps {
   exerciseData: GeneratedExerciseData
-  onCompleted?: () => void
+ 
 }
 
 declare global {
@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-const CodeEditorChildren = ({ onCompleted }: { onCompleted?: () => void }) => {
+const CodeEditorChildren = ({onCompleteExercise}: {onCompleteExercise: ()=> void}) => {
   const { sandpack } = useSandpack()
 
   return (
@@ -40,7 +40,7 @@ const CodeEditorChildren = ({ onCompleted }: { onCompleted?: () => void }) => {
         variant="pixel"
         size="lg"
         className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
-        onClick={onCompleted}
+        onClick={onCompleteExercise}
       >
         Mark Completed
       </Button>
@@ -51,11 +51,11 @@ const CodeEditorChildren = ({ onCompleted }: { onCompleted?: () => void }) => {
 const PythonWorkspace = ({
   exerciseData,
   initialCode,
-  onCompleted,
+  onCompleteExercise
 }: {
   exerciseData: GeneratedExerciseData
   initialCode: string
-  onCompleted?: () => void
+  onCompleteExercise?: () => void
 }) => {
   const [code, setCode] = useState(initialCode)
   const [output, setOutput] = useState('')
@@ -158,7 +158,7 @@ const PythonWorkspace = ({
           variant="pixel"
           size="lg"
           className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
-          onClick={onCompleted}
+          onClick={onCompleteExercise}
         >
           Mark Completed
         </Button>
@@ -167,7 +167,11 @@ const PythonWorkspace = ({
   )
 }
 
-const CodeEditor = ({ exerciseData, onCompleted }: CodeEditorProps) => {
+const CodeEditor = ({ exerciseData }: CodeEditorProps) => {
+
+   const onCompleteExercise = ()=>{
+           console.log('exercise Completed')
+      } 
   const starterEntries = Object.entries(exerciseData.starterCode || {})
   const filePaths = starterEntries.map(([path]) =>
     path.startsWith('/') ? path : `/${path}`
@@ -194,7 +198,8 @@ const CodeEditor = ({ exerciseData, onCompleted }: CodeEditorProps) => {
       <PythonWorkspace
         exerciseData={exerciseData}
         initialCode={pyStarterCode}
-        onCompleted={onCompleted}
+        onCompleteExercise={onCompleteExercise}
+       
       />
     )
   }
@@ -218,6 +223,9 @@ import App from ".${entryFile}";
 const root = createRoot(document.getElementById("root"));
 root.render(<App />);`,
       }
+
+
+     
 
   return (
     <div className="h-full w-full bg-zinc-950">
@@ -246,7 +254,7 @@ root.render(<App />);`,
                     style={{ height: '100%' }}
                   />
                 </div>
-                <CodeEditorChildren onCompleted={onCompleted} />
+                <CodeEditorChildren onCompleteExercise={onCompleteExercise}  />
               </div>
             </Panel>
 
