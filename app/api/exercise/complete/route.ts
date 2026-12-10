@@ -1,28 +1,104 @@
-import { prisma } from "@/lib/prisma";
-import { currentUser } from "@clerk/nextjs/server";
-import { NextRequest, NextResponse } from "next/server";
+import { prisma } from '@/lib/prisma'
+import { currentUser } from '@clerk/nextjs/server'
+import { NextRequest, NextResponse } from 'next/server'
 
-export async function POST(req:NextRequest){
+export async function POST(req: NextRequest) {
+  try {
+    const userInfo = await currentUser()
+    const email = userInfo?.primaryEmailAddress?.emailAddress
 
-     const {chapterId,exerciseId,earnedXp} = await req.json()
+    if (!userInfo || !email) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
 
-     const userInfo = await currentUser()
-     const user = await prisma.user.findUnique({
-        where:{email: userInfo?.primaryEmailAddress?.emailAddress}
-     })
+    const body = await req.json()
+    const chapterId =
+      typeof body?.chapterId === 'string' ? body.chapterId.trim() : ''
+    const exerciseId =
+      typeof body?.exerciseId === 'string' ? body.exerciseId.trim() : ''
+    const earnedXp =
+      typeof body?.earnedXp === 'number' && Number.isFinite(body.earnedXp)
+        ? Math.max(0, Math.floor(body.earnedXp))
+        : NaN
 
-     if(!user){
-         return NextResponse.json({success: false, message: 'user not found'}, {status: 400})
-     }
+    if (!chapterId || !exerciseId || Number.isNaN(earnedXp)) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid completion payload' },
+        { status: 400 }
+      )
+    }
 
-     const result = await prisma.completedExercise.create({
-         data:{
-             userId: user?.id,
-             exerciseId: exerciseId,
-             chapterId: chapterId,
-             earnedXp: earnedXp
-         }
-     })
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, points: true },
+    })
 
-     return NextResponse.json({success:true, message: "Exercise completed successfully", data: result},{status: 201})
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      )
+    }
+
+    const existing = await prisma.completedExercise.findUnique({
+      where: {
+        userId_chapterId_exerciseId: {
+          userId: user.id,
+          chapterId,
+          exerciseId,
+        },
+      },
+    })
+
+    if (existing) {
+      return NextResponse.json({
+        success: true,
+        alreadyCompleted: true,
+        message: 'Exercise already completed',
+        data: existing,
+        totalPoints: user.points,
+      })
+    }
+
+    const { created, updatedUser } = await prisma.$transaction(async (tx) => {
+      const createdRow = await tx.completedExercise.create({
+        data: {
+          userId: user.id,
+          chapterId,
+          exerciseId,
+          earnedXp,
+        },
+      })
+
+      const updatedUserRow = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          points: { increment: earnedXp },
+        },
+        select: { points: true },
+      })
+
+      return { created: createdRow, updatedUser: updatedUserRow }
+    })
+
+    return NextResponse.json(
+      {
+        success: true,
+        alreadyCompleted: false,
+        message: 'Exercise completed successfully',
+        data: created,
+        totalPoints: updatedUser.points,
+      },
+      { status: 201 }
+    )
+  } catch (error) {
+    console.error('Failed to complete exercise:', error)
+    return NextResponse.json(
+      { success: false, message: 'Failed to save exercise completion' },
+      { status: 500 }
+    )
+  }
 }
