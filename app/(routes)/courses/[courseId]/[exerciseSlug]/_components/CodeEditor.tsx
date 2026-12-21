@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import  { useEffect, useRef, useState } from 'react'
 import {
   SandpackProvider,
   SandpackLayout,
@@ -16,6 +16,7 @@ import {
   ExerciseTrack,
   validateExerciseSolution,
 } from '@/lib/validateExercise'
+import axios from 'axios'
 
 interface CodeEditorProps {
   exerciseData: GeneratedExerciseData
@@ -25,6 +26,8 @@ interface CodeEditorProps {
     exerciseId: string
     chapterId: string
     earnedXp: number
+    alreadyCompleted?: boolean
+    totalPoints?: number
   }) => void
 }
 
@@ -65,14 +68,39 @@ const IncorrectCodeModal = ({
   )
 }
 
+const CompletionToast = ({
+  message,
+  onClose,
+}: {
+  message: string
+  onClose: () => void
+}) => {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-[#a3e534]/50 bg-zinc-950 px-5 py-4 text-zinc-100 shadow-2xl font-game">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-lg text-[#a3e534]">{message}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-zinc-400 hover:text-zinc-100 cursor-pointer text-sm"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  )
+}
+
 const CodeEditorChildren = ({
   track,
   exerciseData,
+  isSavingCompletion,
   onValidComplete,
   onInvalidCode,
 }: {
   track: ExerciseTrack
   exerciseData: GeneratedExerciseData
+  isSavingCompletion: boolean
   onValidComplete: (earnedXp: number) => void
   onInvalidCode: (reason: string) => void
 }) => {
@@ -109,6 +137,7 @@ const CodeEditorChildren = ({
         variant="pixel"
         className="cursor-pointer text-xl"
         size="lg"
+        disabled={isSavingCompletion}
         onClick={() => sandpack.runSandpack?.()}
       >
         Run Code
@@ -116,10 +145,11 @@ const CodeEditorChildren = ({
       <Button
         variant="pixel"
         size="lg"
+        disabled={isSavingCompletion}
         className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
         onClick={handleMarkCompletedClick}
       >
-        Mark Completed
+        {isSavingCompletion ? 'Saving...' : 'Mark Completed'}
       </Button>
     </div>
   )
@@ -128,11 +158,13 @@ const CodeEditorChildren = ({
 const PythonWorkspace = ({
   exerciseData,
   initialCode,
+  isSavingCompletion,
   onValidComplete,
   onInvalidCode,
 }: {
   exerciseData: GeneratedExerciseData
   initialCode: string
+  isSavingCompletion: boolean
   onValidComplete: (earnedXp: number) => void
   onInvalidCode: (reason: string) => void
 }) => {
@@ -257,7 +289,7 @@ const PythonWorkspace = ({
           variant="pixel"
           className="cursor-pointer text-xl"
           size="lg"
-          disabled={isRunning}
+          disabled={isRunning || isSavingCompletion}
           onClick={handleRunPython}
         >
           {isRunning ? 'Running...' : 'Run Code'}
@@ -265,10 +297,11 @@ const PythonWorkspace = ({
         <Button
           variant="pixel"
           size="lg"
+          disabled={isSavingCompletion}
           className="bg-[#a3e534] text-zinc-950 cursor-pointer text-xl"
           onClick={handleMarkCompletedClick}
         >
-          Mark Completed
+          {isSavingCompletion ? 'Saving...' : 'Mark Completed'}
         </Button>
       </div>
     </div>
@@ -282,6 +315,13 @@ const CodeEditor = ({
   onExerciseCompleted,
 }: CodeEditorProps) => {
   const [incorrectReason, setIncorrectReason] = useState<string | null>(null)
+  const [completionMessage, setCompletionMessage] = useState<string | null>(null)
+  const [isSavingCompletion, setIsSavingCompletion] = useState(false)
+
+  useEffect(() => {
+    setIncorrectReason(null)
+    setCompletionMessage(null)
+  }, [exerciseData.exerciseSlug, exerciseId])
 
   const starterEntries = Object.entries(exerciseData.starterCode || {})
   const filePaths = starterEntries.map(([path]) =>
@@ -295,13 +335,55 @@ const CodeEditor = ({
     starterText
   )
 
-  const handleValidComplete = (earnedXp: number) => {
-    setIncorrectReason(null)
-    console.log({ chapterId, exerciseId, earnedXp })
-    onExerciseCompleted?.({ exerciseId, chapterId, earnedXp })
+  const handleValidComplete = async (earnedXp: number) => {
+  if (isSavingCompletion) return
+
+  setIncorrectReason(null)
+  setIsSavingCompletion(true)
+
+  try {
+    const { data } = await axios.post('/api/exercises/complete', {
+      chapterId,
+      exerciseId,
+      earnedXp,
+    })
+
+    if (!data?.success) {
+      setIncorrectReason(
+        data?.message || 'Could not save exercise completion.'
+      )
+      return
+    }
+
+    setCompletionMessage(
+      data.alreadyCompleted
+        ? 'Already completed  XP was already claimed.'
+        : `Completed! +${earnedXp} XP (Total: ${data.totalPoints ?? earnedXp})`
+    )
+
+    onExerciseCompleted?.({
+      exerciseId,
+      chapterId,
+      earnedXp,
+      alreadyCompleted: Boolean(data.alreadyCompleted),
+      totalPoints: data.totalPoints,
+    })
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const serverMessage = err.response?.data?.message
+      setIncorrectReason(
+        serverMessage || 'Could not save exercise completion. Try again.'
+      )
+    } else {
+      setIncorrectReason('Network error while saving completion. Try again.')
+    }
+  } finally {
+    setIsSavingCompletion(false)
   }
+}
 
   const handleInvalidCode = (reason: string) => {
+    setCompletionMessage(null)
     setIncorrectReason(reason)
   }
 
@@ -318,6 +400,7 @@ const CodeEditor = ({
         <PythonWorkspace
           exerciseData={exerciseData}
           initialCode={pyStarterCode}
+          isSavingCompletion={isSavingCompletion}
           onValidComplete={handleValidComplete}
           onInvalidCode={handleInvalidCode}
         />
@@ -325,6 +408,12 @@ const CodeEditor = ({
           <IncorrectCodeModal
             reason={incorrectReason}
             onClose={() => setIncorrectReason(null)}
+          />
+        )}
+        {completionMessage && (
+          <CompletionToast
+            message={completionMessage}
+            onClose={() => setCompletionMessage(null)}
           />
         )}
       </>
@@ -358,7 +447,7 @@ root.render(<App />);`,
         theme="dark"
         template={isStaticWeb ? 'static' : 'react'}
         files={sandpackFiles}
-       
+        
         options={{
           activeFile: entryFile,
           visibleFiles: filePaths.length > 0 ? filePaths : [entryFile],
@@ -381,6 +470,7 @@ root.render(<App />);`,
                 <CodeEditorChildren
                   track={track}
                   exerciseData={exerciseData}
+                  isSavingCompletion={isSavingCompletion}
                   onValidComplete={handleValidComplete}
                   onInvalidCode={handleInvalidCode}
                 />
@@ -405,6 +495,12 @@ root.render(<App />);`,
         <IncorrectCodeModal
           reason={incorrectReason}
           onClose={() => setIncorrectReason(null)}
+        />
+      )}
+      {completionMessage && (
+        <CompletionToast
+          message={completionMessage}
+          onClose={() => setCompletionMessage(null)}
         />
       )}
     </div>
