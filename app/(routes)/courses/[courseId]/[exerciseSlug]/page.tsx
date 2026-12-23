@@ -167,11 +167,12 @@ const ExercisePlayGround = async ({ params }: PageProps) => {
             exerciseSlug: normalizedItem.exerciseSlug,
           },
           update: {
+            chapterId: targetChapter.chapterId,
             content: normalizedItem,
           },
           create: {
             courseId: courseId,
-            chapterId: targetChapter.id,
+            chapterId: targetChapter.chapterId,
             exerciseSlug: normalizedItem.exerciseSlug,
             content: normalizedItem,
           },

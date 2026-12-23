@@ -94,14 +94,32 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     )
-  } catch (error) {
-    console.error('Failed to complete exercise:', error)
+  } catch (error: unknown) {
+    const prismaError = error as {
+      code?: string
+      meta?: unknown
+      message?: string
+    }
+
+    console.error('Failed to complete exercise:', {
+      code: prismaError?.code,
+      meta: prismaError?.meta,
+      message: prismaError?.message,
+    })
+
+    if (prismaError?.code === 'P2002') {
+      return NextResponse.json({
+        success: true,
+        alreadyCompleted: true,
+        message: 'Exercise already completed',
+      })
+    }
+
     return NextResponse.json(
       { success: false, message: 'Failed to save exercise completion' },
       { status: 500 }
     )
   }
 }
-
 
 

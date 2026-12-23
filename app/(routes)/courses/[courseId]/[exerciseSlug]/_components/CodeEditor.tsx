@@ -342,7 +342,7 @@ const CodeEditor = ({
   setIsSavingCompletion(true)
 
   try {
-    const { data } = await axios.post('/api/exercises/complete', {
+    const { data } = await axios.post('/api/exercise/complete', {
       chapterId,
       exerciseId,
       earnedXp,

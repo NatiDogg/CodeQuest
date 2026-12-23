@@ -24,10 +24,15 @@ interface PageProps {
 }
 
 const PlayGround = ({ content }: PageProps) => {
-  
-  const exerciseId = content?.id
-  const chapterId = content?.chapterId
+  const exerciseId = content?.id ?? ''
+  const chapterId = content?.chapterId ?? ''
   const exerciseData = content?.content as GeneratedExerciseData | undefined
+
+  console.log('PlayGround IDs:', {
+    exerciseId,
+    chapterId,
+    courseId: (content as { courseId?: string } | null)?.courseId,
+  })
 
   if (!exerciseData) {
     return (
@@ -45,9 +50,23 @@ const PlayGround = ({ content }: PageProps) => {
     )
   }
 
-  const completionXp = Math.max(20, (exerciseData.hintXp ?? 5) * 3)
+  if (!exerciseId || !chapterId) {
+    return (
+      <div className="p-6 font-game flex flex-col justify-center items-center min-h-screen gap-5 text-slate-400">
+        <p>Missing exercise or chapter reference for this playground.</p>
+        <Button size="lg">
+          <Link
+            href="/courses"
+            className="px-5 py-2.5 rounded-lg font-medium text-sm transition-colors font-game"
+          >
+            Return to Course
+          </Link>
+        </Button>
+      </div>
+    )
+  }
 
-  
+  const completionXp = Math.max(20, (exerciseData.hintXp ?? 5) * 3)
 
   return (
     <div className="h-[calc(100vh-4rem)] w-full flex flex-col border-t-4 border-zinc-900 bg-black">
@@ -62,7 +81,11 @@ const PlayGround = ({ content }: PageProps) => {
 
           {/* Right Pane: Sandpack / Python Code Editor & Preview */}
           <Panel defaultSize="55%" minSize="35%">
-            <CodeEditor exerciseData={exerciseData} exerciseId={exerciseId!} chapterId={chapterId!} />
+            <CodeEditor
+              exerciseData={exerciseData}
+              exerciseId={exerciseId}
+              chapterId={chapterId}
+            />
           </Panel>
         </Group>
       </div>
