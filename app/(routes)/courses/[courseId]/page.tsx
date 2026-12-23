@@ -19,14 +19,23 @@ export default async function CourseDetailsPage({ params }: PageProps) {
   const user = await currentUser()
   const userEmail = user?.primaryEmailAddress?.emailAddress
 
-  const [course, dbUser] = await Promise.all([
-    prisma.courses.findUnique({
-      where: { courseId },
-      include: { courseChapters: true, enrollments: true },
-    }),
-    userEmail ? prisma.user.findUnique({ where: { email: userEmail } }) : Promise.resolve(null),
-  ])
+ const [course, dbUser, exerciseContents] = await Promise.all([
+   prisma.courses.findUnique({
+     where: { courseId },
+     include: { courseChapters: true, enrollments: true },
+   }),
+   userEmail
+     ? prisma.user.findUnique({ where: { email: userEmail } })
+     : Promise.resolve(null),
+   prisma.exericiseContent.findMany({
+     where: { courseId },
+     select: { id: true, exerciseSlug: true },
+   }),
+ ]);
 
+ const exerciseIdToSlug = Object.fromEntries(
+   exerciseContents.map((item) => [item.id, item.exerciseSlug]),
+ );
   if (!course) {
     notFound()
   }
@@ -37,10 +46,25 @@ export default async function CourseDetailsPage({ params }: PageProps) {
     ? await prisma.completedExercise.findMany({
         where: {
           userId: dbUser.id,
-          chapter: { courseId: courseId },
+           chapter: { courseId: courseId }
+
+
+         
         },
       })
     : []
+
+    console.log(completedExercises)
+
+    //array of an object
+    {/*
+      chapterId: "react-1"
+      completedAt: Wed Dec 23 2026 01:11:17 GMT-0800 (Pacific Standard Time) {}
+       earnedXp: 20
+      exerciseId: "69496499-7569-4978-9002-5b95ced7f9e1"
+     id: "8cf9ca85-f639-4608-87de-42d2f38be617"
+     userId: "df64301c-79e9-4023-aacf-414430ef209b"
+*/}
 
   return (
     <div>
@@ -51,6 +75,7 @@ export default async function CourseDetailsPage({ params }: PageProps) {
           <CourseChapters 
             courseDetail={course} 
             completedExercises={completedExercises} 
+            exerciseIdToSlug={exerciseIdToSlug}
           />
         </div>
         
